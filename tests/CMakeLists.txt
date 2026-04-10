@@ -12,4 +12,4 @@ macro(_t NAME)
 endmacro()
 
 _t(ec_decode)
-
+_t(ec_filter)
