@@ -1331,16 +1331,44 @@ int filter_load_file(const char *filename, struct filter_list **list, uint8_t en
             "Make sure to compile the filter with a current version of etterfilter");
 
    /* check pointer alignment */
-   if (fh.code % 8)
+   if (fh.code % 8) {
+      close(fd);
       FATAL_MSG("Bad instruction pointer alignment\n"
             "Make sure to compile the filter with a current version of etterfilter");
+   }
   
    /* which version has compiled the filter ? */
-   if (strcmp(fh.version, EC_VERSION))
+   if (strcmp(fh.version, EC_VERSION)) {
+      close(fd);
       FATAL_MSG("Filter compiled for a different version");
+   }
    
    /* get the size */
    size = lseek(fd, 0, SEEK_END);
+   if (size == (size_t)-1) {
+      close(fd);
+      FATAL_MSG("Cannot determine filter file size");
+   }
+
+   if (size < sizeof(struct filter_header) ||
+       fh.data < sizeof(struct filter_header) ||
+       fh.code < sizeof(struct filter_header) ||
+       fh.data >= size ||
+       fh.code >= size ||
+       fh.data > fh.code) {
+      close(fd);
+      FATAL_MSG("Bad filter file layout\n"
+            "Make sure the filter file contains valid data and code segments");
+   }
+
+   {
+      size_t code_len = size - fh.code;
+      if (code_len < sizeof(struct filter_op) || (code_len % sizeof(struct filter_op)) != 0) {
+         close(fd);
+         FATAL_MSG("Bad filter code segment size\n"
+               "Make sure the filter file contains a valid instruction stream");
+      }
+   }
 
    /* load the file in memory */
    SAFE_CALLOC(file, size, sizeof(char));
